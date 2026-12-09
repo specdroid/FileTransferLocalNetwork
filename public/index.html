@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#075e54">
+  <meta name="description" content="Private offline chat and file transfer on your local Wi-Fi">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Lantern Chat</title>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">✦</div>
+      <div class="brand"><strong>Lantern</strong><span>Private local chat</span></div>
+      <div class="header-right"><span id="connection" class="connection"><i></i><span id="connectionLabel">Connecting</span><small id="connectionDetail" class="connection-detail"></small></span><button id="onlineButton" class="online-count" type="button" aria-label="Online devices">● 0</button><button id="menuButton" class="icon-button" type="button" aria-label="Settings">⋮</button></div>
+    </header>
+    <section id="onlinePanel" class="online-panel hidden" aria-live="polite"></section>
+    <section id="messages" class="messages" aria-label="Conversation" aria-live="polite">
+      <div id="historyLoading" class="history-loading">Loading conversation…</div>
+      <button id="loadOlder" class="load-older hidden" type="button">Load older messages</button>
+      <div id="emptyState" class="empty-state hidden"><div class="empty-icon">✦</div><h1>Your private space</h1><p>Messages and files stay on this Wi-Fi network.</p><span>Say hello to get started</span></div>
+    </section>
+    <button id="scrollBottom" class="scroll-bottom hidden" type="button" aria-label="Scroll to newest message">↓</button>
+    <div id="typing" class="typing hidden" aria-live="polite"></div>
+    <div id="tray" class="tray hidden" aria-label="Files ready to send"></div>
+    <div id="emojiPanel" class="emoji-panel hidden" aria-label="Emoji and stickers">
+      <input id="emojiSearch" type="search" placeholder="Search emoji" autocomplete="off">
+      <div id="emojiTabs" class="emoji-tabs"></div>
+      <div id="emojiGrid" class="emoji-grid"></div>
+    </div>
+    <form id="composer" class="composer">
+      <button id="attachButton" class="icon-button attach" type="button" aria-label="Attach files">＋</button>
+      <textarea id="messageInput" rows="1" placeholder="Message" aria-label="Message" maxlength="20000"></textarea>
+      <button id="emojiButton" class="icon-button emoji" type="button" aria-label="Insert emoji">☺</button>
+      <button id="sendButton" class="send-button" type="submit" aria-label="Send message">➤</button>
+      <input id="fileInput" type="file" multiple hidden>
+    </form>
+    <div id="toast" class="toast hidden" role="status"></div>
+  </main>
+  <dialog id="nameDialog" class="dialog">
+    <form method="dialog" id="nameForm">
+      <div class="dialog-mark">✦</div><h2>Welcome to Lantern</h2><p>Choose the name others on this Wi-Fi will see.</p>
+      <label for="displayName">Your name</label><input id="displayName" maxlength="40" autocomplete="name" required placeholder="e.g. Alex">
+      <label id="passcodeLabel" for="passcode" class="hidden">Shared passcode</label><input id="passcode" class="hidden" autocomplete="current-password" placeholder="Enter passcode">
+      <button class="primary-button" value="join">Join chat</button>
+    </form>
+  </dialog>
+  <dialog id="settingsDialog" class="dialog">
+    <form method="dialog"><h2>About this chat</h2><p>Lantern works only on your local network. Your chat data is stored on the laptop hosting this room.</p><p id="pwaHint"></p><a class="ghost-button" href="/qr" target="_blank" rel="noopener">Pair another device (QR)</a><button class="ghost-button" type="button" id="logButton">View connection log</button><button class="ghost-button danger" type="button" id="clearHistoryButton">Clear chat history</button><button class="primary-button" value="close">Done</button></form>
+  </dialog>
+  <dialog id="confirmDialog" class="dialog">
+    <form method="dialog"><h2 id="confirmTitle">Are you sure?</h2><p id="confirmText"></p><div class="dialog-actions"><button class="ghost-button" value="cancel" type="submit">Cancel</button><button class="primary-button danger-button" id="confirmOk" value="ok" type="submit">Confirm</button></div></form>
+  </dialog>
+  <dialog id="debugDialog" class="dialog">
+    <form method="dialog"><h2>Connection check</h2><p id="debugSummary"></p><label for="debugText">Debug log</label><textarea id="debugText" class="debug-log" rows="9" readonly></textarea><div class="dialog-actions"><button class="ghost-button" type="button" id="copyLogButton">Copy log</button><button class="primary-button" value="close">Close</button></div></form>
+  </dialog>
+  <script src="/emojis.js" defer></script>
+  <script src="/app.js?v=feat4" defer></script>
+</body>
+</html>
