@@ -29,6 +29,24 @@ test('raw upload streams to disk and download supports byte ranges', async (t) =
   const get = await fetch(`${base}/api/files/${meta.id}`, { headers: { Range: 'bytes=0-7' } });
   assert.equal(get.status, 206); assert.equal(await get.text(), 'streamin'); assert.match(get.headers.get('content-disposition'), /filename\*=UTF-8''test-%CF%80\.bin/);
 });
+test('media files stream inline while ?download=1 forces attachment', async (t) => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'lantern-media-'));
+  process.env.DATA_DIR = path.join(temp, 'data'); process.env.UPLOADS_DIR = path.join(temp, 'uploads');
+  const server = http.createServer(makeApp());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { await new Promise((resolve) => server.close(resolve)); await fs.rm(temp, { recursive: true, force: true }); delete process.env.DATA_DIR; delete process.env.UPLOADS_DIR; });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const up = await fetch(`${base}/api/upload`, { method: 'POST', headers: { 'X-File-Name': 'clip.mp4', 'X-File-Size': '4', 'X-File-Type': 'video/mp4' }, body: Buffer.from('data'), duplex: 'half' });
+  const meta = await up.json();
+  const inline = await fetch(`${base}/api/files/${meta.id}`);
+  assert.equal(inline.status, 200); assert.match(inline.headers.get('content-disposition'), /^inline;/); assert.equal(inline.headers.get('accept-ranges'), 'bytes');
+  const forced = await fetch(`${base}/api/files/${meta.id}?download=1`);
+  assert.match(forced.headers.get('content-disposition'), /^attachment;/);
+  const doc = await fetch(`${base}/api/upload`, { method: 'POST', headers: { 'X-File-Name': 'a.pdf', 'X-File-Size': '2', 'X-File-Type': 'application/pdf' }, body: Buffer.from('xx'), duplex: 'half' });
+  const docMeta = await doc.json();
+  const docGet = await fetch(`${base}/api/files/${docMeta.id}`);
+  assert.match(docGet.headers.get('content-disposition'), /^attachment;/);
+});
 test('websocket chat message is acknowledged, broadcast, and persisted as NDJSON', async (t) => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'lantern-ws-')); process.env.DATA_DIR = path.join(temp, 'data'); process.env.UPLOADS_DIR = path.join(temp, 'uploads');
   const server = http.createServer(makeApp()); const wss = startWebSocket(server); await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

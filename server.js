@@ -25,9 +25,9 @@ function sanitizeFilename(name) {
   const normalized = leaf.replace(/[\0-\x1f\x7f]/g, '_').replace(/^\.+/, '').trim();
   return (normalized || 'file').slice(0, 240);
 }
-function escapeDisposition(name) {
+function escapeDisposition(name, inline = false) {
   const safe = sanitizeFilename(name).replace(/["\r\n]/g, '_');
-  return `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safe)}`;
+  return `${inline ? 'inline' : 'attachment'}; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safe)}`;
 }
 function fmtBytes(n) { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let x = n, i = 0; while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; } return `${x.toFixed(x < 10 ? 1 : 0)} ${u[i]}`; }
 const MAX_HISTORY_MESSAGES = 5000;
@@ -143,8 +143,11 @@ function makeApp(options = {}) {
     const filePath = path.join(uploads, `${req.params.id}.bin`);
     try {
       await fsp.stat(filePath);
-      res.setHeader('Content-Type', meta.mime || 'application/octet-stream');
-      res.setHeader('Content-Disposition', escapeDisposition(meta.name));
+      const mime = String(meta.mime || 'application/octet-stream');
+      const isMedia = /^(image|video|audio)\//.test(mime);
+      const forceDownload = req.query.download === '1';
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Content-Disposition', escapeDisposition(meta.name, isMedia && !forceDownload));
       res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'private, no-store');

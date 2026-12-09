@@ -69,7 +69,16 @@
     const meta = `<div class="meta">${edited}<span>${fmtTime(item.createdAt || new Date())}</span>${mine ? `<span class="status-mark" data-status="${escapeHtml(item.id)}">${statusText(item)}</span>` : ''}</div>`;
     bubble.innerHTML = `${actions}${mine ? '' : `<div class="sender">${escapeHtml(item.name || 'Guest')}</div>`}${body}${meta}`;
     if (anchor && anchor.isConnected) els.messages.insertBefore(bubble, anchor); else els.messages.append(bubble);
+    if (item.type === 'file') attachVideoPosters(bubble);
     if (!mine && item.seq && connected) send({ type: 'delivered', id: item.id });
+  }
+  function attachVideoPosters(bubble) {
+    bubble.querySelectorAll('video[data-thumb]').forEach((v) => {
+      if (v.dataset.thumbDone) return; v.dataset.thumbDone = '1';
+      const grab = () => { try { if (!v.videoWidth) return; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); v.poster = c.toDataURL('image/jpeg', 0.6); } catch {} };
+      v.addEventListener('loadeddata', () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch {} }, { once: true });
+      v.addEventListener('seeked', grab, { once: true });
+    });
   }
   function applyEdit(bubble, msg) {
     const textEl = bubble.querySelector('.msg-text'); if (textEl) textEl.textContent = msg.text || '';
@@ -126,11 +135,11 @@
     let html = '';
     if (images.length) html += `<div class="gallery${images.length === 1 ? ' single' : ''}">${images.map((f) => { const u = fileUrl(f.id); return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${escapeHtml(f.name || 'image')}" loading="lazy"></a>`; }).join('')}</div>`;
     html += others.map((f) => {
-      const url = fileUrl(f.id), name = escapeHtml(f.name || 'File'), size = formatSize(Number(f.size));
-      if (isType(f, 'video/')) return `<video class="file-media" controls preload="metadata" src="${url}"></video>`;
+      const url = fileUrl(f.id), dl = `${url}${url.includes('?') ? '&' : '?'}download=1`, name = escapeHtml(f.name || 'File'), size = formatSize(Number(f.size));
+      if (isType(f, 'video/')) return `<video class="file-media" controls preload="metadata" playsinline data-thumb="1" src="${url}"></video>`;
       if (isType(f, 'audio/')) return `<audio controls preload="metadata" src="${url}"></audio>`;
       const icon = /\.apk$/i.test(f.name || '') ? '📦' : /\.(zip|rar|7z|tar|gz)$/i.test(f.name || '') ? '🗜️' : /\.pdf$/i.test(f.name || '') ? '📕' : '📄';
-      return `<div class="file-card"><div class="file-icon">${icon}</div><div class="file-info"><div class="file-name">${name}</div><div class="file-size">${size}</div></div><a href="${url}" download="${name}" aria-label="Download ${name}">⬇</a></div>`;
+      return `<div class="file-card"><div class="file-icon">${icon}</div><div class="file-info"><div class="file-name">${name}</div><div class="file-size">${size}</div></div><a href="${dl}" download="${name}" aria-label="Download ${name}">⬇</a></div>`;
     }).join('');
     if (item.caption) html += `<div class="caption">${escapeHtml(item.caption)}</div>`;
     return html || '<div class="file-card"><div class="file-info"><div class="file-name">File unavailable</div></div></div>';
