@@ -62,7 +62,7 @@
   function renderMessage(item, anchor) {
     if ($(`msg-${item.id}`)) return;
     const mine = item.userId === identity?.userId;
-    const bubble = document.createElement('article'); bubble.className = `bubble${mine ? ' mine' : ''}`; bubble.id = `msg-${item.id}`; bubble.dataset.userId = String(item.userId || ''); bubble.dataset.msgType = String(item.type || 'message');
+    const bubble = document.createElement('article'); bubble.className = `bubble${mine ? ' mine' : ''}`; bubble.id = `msg-${item.id}`; bubble.dataset.userId = String(item.userId || ''); bubble.dataset.msgType = String(item.type || 'message'); bubble.dir = 'auto';
     const body = item.type === 'file' ? renderFiles(item) : item.type === 'sticker' ? `<img class="sticker-img" src="${escapeHtml(item.src || '')}" alt="sticker" loading="lazy">` : `<div class="msg-text">${escapeHtml(item.text || '')}</div>`;
     const edited = item.edited ? '<span class="edited-tag">edited</span>' : '';
     const actions = mine ? '<button class="msg-action" type="button" aria-label="Message options">⋯</button>' : '';
@@ -366,4 +366,49 @@
     const yes = await askConfirm('Delete ALL messages and uploaded files for everyone? This cannot be undone.', { title: 'Clear chat history', okLabel: 'Delete everything' });
     if (yes) send({ type: 'clear' });
   };
+
+  /* --- WhatsApp-style long-press action sheet (copy / share / delete) --- */
+  let sheetTarget = null;
+  function messagePlainText(bubble) {
+    const t = bubble.querySelector('.msg-text'); if (t) return t.textContent;
+    const parts = [];
+    const cap = bubble.querySelector('.caption'); if (cap) parts.push(cap.textContent);
+    const names = [...bubble.querySelectorAll('.file-name')].map((n) => n.textContent); parts.push(...names);
+    const media = bubble.querySelector('img[src*="/api/files/"], video[src*="/api/files/"], audio[src*="/api/files/"], a[href*="/api/files/"]');
+    const src = media && (media.getAttribute('src') || media.getAttribute('href'));
+    if (src) { try { parts.push(new URL(src, location.origin).href); } catch { parts.push(src); } }
+    return parts.join('\n');
+  }
+  function openSheet(bubble) {
+    sheetTarget = bubble;
+    $('sheetDelete').classList.toggle('hidden', !bubble.classList.contains('mine'));
+    $('actionSheet').classList.remove('hidden'); $('sheetOverlay').classList.remove('hidden');
+  }
+  function closeSheet() { sheetTarget = null; $('actionSheet').classList.add('hidden'); $('sheetOverlay').classList.add('hidden'); }
+  async function copyText(text) {
+    if (!text) return showToast('Nothing to copy');
+    try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return showToast('Copied'); } throw new Error('no clipboard'); }
+    catch {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Copied'); } catch { showToast('Copy unavailable — long-press the text to select it'); }
+      ta.remove();
+    }
+  }
+  $('sheetCopy').onclick = () => { const text = sheetTarget ? messagePlainText(sheetTarget) : ''; closeSheet(); copyText(text); };
+  $('sheetShare').onclick = () => { const text = sheetTarget ? messagePlainText(sheetTarget) : ''; closeSheet(); if (navigator.share) navigator.share({ text }).catch(() => {}); else copyText(text); };
+  $('sheetDelete').onclick = () => { const id = sheetTarget ? sheetTarget.id.slice(4) : ''; closeSheet(); if (!id) return; askConfirm('Delete this message for everyone?', { title: 'Delete message', okLabel: 'Delete' }).then((yes) => { if (yes) send({ type: 'remove', id }) || showToast('Offline: reconnect to delete messages'); }); };
+  $('sheetCancel').onclick = closeSheet; $('sheetOverlay').onclick = closeSheet;
+  let pressTimer = null, pressBubble = null, pressX = 0, pressY = 0;
+  const clearPress = () => { clearTimeout(pressTimer); pressTimer = null; pressBubble = null; };
+  const interactive = (el) => Boolean(el.closest('button, textarea, input, select'));
+  els.messages.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return clearPress();
+    const bubble = e.target.closest('.bubble'); if (!bubble || interactive(e.target)) return clearPress();
+    pressBubble = bubble; pressX = e.touches[0].clientX; pressY = e.touches[0].clientY;
+    pressTimer = setTimeout(() => { const b = pressBubble; clearPress(); if (b) { if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} } openSheet(b); } }, 500);
+  }, { passive: true });
+  els.messages.addEventListener('touchmove', (e) => { if (pressBubble && e.touches.length === 1 && (Math.abs(e.touches[0].clientX - pressX) > 10 || Math.abs(e.touches[0].clientY - pressY) > 10)) clearPress(); }, { passive: true });
+  els.messages.addEventListener('touchend', clearPress, { passive: true });
+  els.messages.addEventListener('touchcancel', clearPress, { passive: true });
+  els.messages.addEventListener('contextmenu', (e) => { const bubble = e.target.closest('.bubble'); if (!bubble || interactive(e.target)) return; e.preventDefault(); openSheet(bubble); });
 })();

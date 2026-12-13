@@ -1,4 +1,4 @@
-const CACHE = 'lantern-shell-feat4';
+const CACHE = 'lantern-shell-feat5';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/emojis.js', '/manifest.webmanifest', '/icon.svg', '/stickers/ball.gif', '/stickers/pulse.gif', '/stickers/spin.gif', '/stickers/heart.gif', '/stickers/blink.gif', '/stickers/bars.gif'];
 /* Cache key ignores query strings so ?v= bumps never orphan entries. */
 const cacheKey = (url) => url.origin + url.pathname;

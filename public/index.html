@@ -33,12 +33,20 @@
     </div>
     <form id="composer" class="composer">
       <button id="attachButton" class="icon-button attach" type="button" aria-label="Attach files">＋</button>
-      <textarea id="messageInput" rows="1" placeholder="Message" aria-label="Message" maxlength="20000"></textarea>
+      <textarea id="messageInput" rows="1" dir="auto" placeholder="Message" aria-label="Message" maxlength="20000"></textarea>
       <button id="emojiButton" class="icon-button emoji" type="button" aria-label="Insert emoji">☺</button>
       <button id="sendButton" class="send-button" type="submit" aria-label="Send message">➤</button>
       <input id="fileInput" type="file" multiple hidden>
     </form>
     <div id="toast" class="toast hidden" role="status"></div>
+    <div id="sheetOverlay" class="sheet-overlay hidden"></div>
+    <div id="actionSheet" class="action-sheet hidden" role="menu" aria-label="Message actions">
+      <div class="sheet-title">Message</div>
+      <button id="sheetCopy" type="button" role="menuitem">📋 Copy text</button>
+      <button id="sheetShare" type="button" role="menuitem">📤 Share</button>
+      <button id="sheetDelete" type="button" role="menuitem" class="danger">🗑 Delete for everyone</button>
+      <button id="sheetCancel" type="button" role="menuitem" class="sheet-cancel">Cancel</button>
+    </div>
   </main>
   <dialog id="nameDialog" class="dialog">
     <form method="dialog" id="nameForm">
@@ -58,6 +66,6 @@
     <form method="dialog"><h2>Connection check</h2><p id="debugSummary"></p><label for="debugText">Debug log</label><textarea id="debugText" class="debug-log" rows="9" readonly></textarea><div class="dialog-actions"><button class="ghost-button" type="button" id="copyLogButton">Copy log</button><button class="primary-button" value="close">Close</button></div></form>
   </dialog>
   <script src="/emojis.js" defer></script>
-  <script src="/app.js?v=feat4" defer></script>
+  <script src="/app.js?v=feat5" defer></script>
 </body>
 </html>
