@@ -43,6 +43,9 @@
     } catch (error) { console.warn('Local queue unavailable:', error); resolve(null); }
   });
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const isRtlText = (s) => { for (const ch of String(s || '')) { const c = ch.codePointAt(0); if ((c >= 0x590 && c <= 0x7ff) || (c >= 0xfb1d && c <= 0xfdff) || (c >= 0xfe70 && c <= 0xfeff)) return true; } return false; };
+  function syncDir(el) { if (!el) return; const dir = isRtlText(el.value) ? 'rtl' : 'ltr'; if (el.dir !== dir) el.dir = dir; return dir; }
+
   const authHeaders = () => (identity?.token ? { Authorization: `Bearer ${identity.token}` } : {});
   const fileUrl = (id) => { const base = `/api/files/${encodeURIComponent(id)}`; return config.passcodeRequired && identity?.token ? `${base}?token=${encodeURIComponent(identity.token)}` : base; };
   const formatSize = (n) => { if (!Number.isFinite(n)) return ''; if (n < 1024) return `${n} B`; const units = ['KB','MB','GB','TB']; let x = n / 1024, i = 0; while (x >= 1024 && i < units.length - 1) { x /= 1024; i++; } return `${x.toFixed(x < 10 ? 1 : 0)} ${units[i]}`; };
@@ -62,7 +65,7 @@
   function renderMessage(item, anchor) {
     if ($(`msg-${item.id}`)) return;
     const mine = item.userId === identity?.userId;
-    const bubble = document.createElement('article'); bubble.className = `bubble${mine ? ' mine' : ''}`; bubble.id = `msg-${item.id}`; bubble.dataset.userId = String(item.userId || ''); bubble.dataset.msgType = String(item.type || 'message'); bubble.dir = 'auto';
+    const bubble = document.createElement('article'); bubble.className = `bubble${mine ? ' mine' : ''}`; bubble.id = `msg-${item.id}`; bubble.dataset.userId = String(item.userId || ''); bubble.dataset.msgType = String(item.type || 'message'); bubble.dir = isRtlText([item.text, item.caption, ...(item.files || []).map((f) => f && f.name)].join(' ')) ? 'rtl' : 'ltr'; if (bubble.dir === 'rtl') bubble.classList.add('rtl');
     const body = item.type === 'file' ? renderFiles(item) : item.type === 'sticker' ? `<img class="sticker-img" src="${escapeHtml(item.src || '')}" alt="sticker" loading="lazy">` : `<div class="msg-text">${escapeHtml(item.text || '')}</div>`;
     const edited = item.edited ? '<span class="edited-tag">edited</span>' : '';
     const actions = mine ? '<button class="msg-action" type="button" aria-label="Message options">⋯</button>' : '';
@@ -82,6 +85,7 @@
   }
   function applyEdit(bubble, msg) {
     const textEl = bubble.querySelector('.msg-text'); if (textEl) textEl.textContent = msg.text || '';
+    bubble.dir = isRtlText(msg.text) ? 'rtl' : 'ltr'; bubble.classList.toggle('rtl', bubble.dir === 'rtl');
     const meta = bubble.querySelector('.meta'); if (meta && !meta.querySelector('.edited-tag')) meta.insertAdjacentHTML('afterbegin', '<span class="edited-tag">edited</span>');
     bubble.querySelector('.msg-edit-ui')?.remove();
   }
@@ -99,9 +103,12 @@
     const textEl = bubble.querySelector('.msg-text'); if (!textEl) return;
     const ui = document.createElement('div'); ui.className = 'msg-edit-ui';
     ui.innerHTML = `<textarea class="msg-edit-input" rows="3" aria-label="Edit message"></textarea><div class="msg-edit-buttons"><button type="button" data-a="save">Save</button><button type="button" data-a="cancel">Cancel</button></div>`;
-    ui.querySelector('textarea').value = textEl.textContent;
+    const ta = ui.querySelector('textarea');
+    ta.value = textEl.textContent;
+    ta.dir = isRtlText(ta.value) ? 'rtl' : 'ltr';
+    ta.addEventListener('input', () => syncDir(ta));
     textEl.replaceWith(ui);
-    ui.querySelector('textarea').focus();
+    ta.focus();
   }
   els.messages.addEventListener('click', (e) => {
     const actionButton = e.target.closest('.msg-action');
@@ -123,6 +130,7 @@
         bubble.querySelector('.msg-edit-ui').remove();
         const restored = document.createElement('div'); restored.className = 'msg-text'; restored.textContent = text;
         bubble.insertBefore(restored, bubble.querySelector('.meta'));
+        bubble.dir = isRtlText(text) ? 'rtl' : 'ltr'; bubble.classList.toggle('rtl', bubble.dir === 'rtl');
       } else bubble.querySelector('.msg-edit-ui').remove();
     }
   });
@@ -345,7 +353,7 @@
   $('nameForm').addEventListener('submit', (e) => { e.preventDefault(); const name = els.displayName.value.trim(); if (!name) return; identity.name = name; identity.passcode = els.passcode.value; identity.userId ||= uuid(); try { localStorage.setItem('lantern.user', JSON.stringify(identity)); } catch (error) { showToast(`Could not save your device name: ${error.message}`); } els.nameDialog.close(); loadHistory().then(connect); });
   els.composer.addEventListener('submit', (e) => { e.preventDefault(); if (pendingFiles.length) sendFiles(); else submitText(els.input.value); });
   els.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); els.composer.requestSubmit(); } });
-  els.input.addEventListener('input', () => { resizeInput(); send({ type: 'typing', active: true }); clearTimeout(typingTimer); typingTimer = setTimeout(() => send({ type: 'typing', active: false }), 1000); });
+  els.input.addEventListener('input', () => { resizeInput(); syncDir(els.input); send({ type: 'typing', active: true }); clearTimeout(typingTimer); typingTimer = setTimeout(() => send({ type: 'typing', active: false }), 1000); });
   $('attachButton').onclick = () => els.fileInput.click(); els.fileInput.onchange = () => { addFiles([...els.fileInput.files]); els.fileInput.value = ''; };
   $('onlineButton').onclick = () => els.online.classList.toggle('hidden'); $('menuButton').onclick = () => $('settingsDialog').showModal();
   els.messages.addEventListener('scroll', () => els.scroll.classList.toggle('hidden', nearBottom())); els.scroll.onclick = () => scrollNewest(true);
